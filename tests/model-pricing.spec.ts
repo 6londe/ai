@@ -11,7 +11,7 @@ import {
   type AiModelPricing,
   type AiUsage,
 } from '../lib/index.js';
-import { addUsage, ZERO_USAGE } from '../lib/utils/usage.util.js';
+import { addUsage, costOf, ZERO_USAGE } from '../lib/utils/usage.util.js';
 import { FakeModel } from '../lib/testing/index.js';
 import { createAi } from './support/module.js';
 
@@ -174,8 +174,26 @@ describe('language model pricing', () => {
 
 describe('addUsage', () => {
   it('reads a usage journaled without cacheWriteInputTokens as 0', () => {
-    const { cacheWriteInputTokens: _, ...journaled } = { ...ZERO_USAGE, inputTokens: 5, cacheWriteInputTokens: 0 };
-    const usage = addUsage(journaled as AiUsage, { ...ZERO_USAGE, inputTokens: 7, cacheWriteInputTokens: 2 });
+    const journaled: AiUsage = { inputTokens: 5, outputTokens: 0, totalTokens: 5, cachedInputTokens: 0, reasoningTokens: 0 };
+    const usage = addUsage(journaled, { ...ZERO_USAGE, inputTokens: 7, cacheWriteInputTokens: 2 });
     expect(usage).toMatchObject({ inputTokens: 12, cacheWriteInputTokens: 2 });
+  });
+});
+
+describe('costOf', () => {
+  const pricing: AiModelPricing = { input: 1, output: 2, cachedInput: 0.5, cacheWriteInput: 3 };
+
+  it('prices a usage without cacheWriteInputTokens as before cache writes were counted', () => {
+    // Built by hand, as code written against the earlier AiUsage does.
+    const usage: AiUsage = { inputTokens: 1_000, outputTokens: 100, totalTokens: 1_100, cachedInputTokens: 400, reasoningTokens: 0 };
+    // 600 uncached * 1 + 400 cached * 0.5 + 100 output * 2.
+    expect(costOf(usage, pricing)).toBe(1_000 / 1_000_000);
+    expect(costOf(usage, pricing)).toBe(costOf({ ...usage, cacheWriteInputTokens: 0 }, pricing));
+  });
+
+  it('caps cache-write tokens at the input tokens not read from the cache', () => {
+    const usage: AiUsage = { ...ZERO_USAGE, inputTokens: 10, cachedInputTokens: 8, cacheWriteInputTokens: 5 };
+    // 2 written * 3 + 8 cached * 0.5.
+    expect(costOf(usage, pricing)).toBe(10 / 1_000_000);
   });
 });

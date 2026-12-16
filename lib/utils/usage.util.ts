@@ -32,7 +32,7 @@ export function addUsage(a: AiUsage, b: AiUsage): AiUsage {
     outputTokens: a.outputTokens + b.outputTokens,
     totalTokens: a.totalTokens + b.totalTokens,
     cachedInputTokens: a.cachedInputTokens + b.cachedInputTokens,
-    // A durable run's journal from before this count existed has none.
+    // Optional: a durable run's journal from before this count existed, or a usage built by hand, has none.
     cacheWriteInputTokens: (a.cacheWriteInputTokens ?? 0) + (b.cacheWriteInputTokens ?? 0),
     reasoningTokens: a.reasoningTokens + b.reasoningTokens,
   };
@@ -44,7 +44,7 @@ export function costOf(usage: AiUsage, pricing: AiModelPricing | undefined): num
     return undefined;
   }
   const cached = Math.min(usage.cachedInputTokens, usage.inputTokens);
-  const written = Math.min(usage.cacheWriteInputTokens, usage.inputTokens - cached);
+  const written = Math.min(usage.cacheWriteInputTokens ?? 0, usage.inputTokens - cached);
   const cost =
     (usage.inputTokens - cached - written) * pricing.input +
     cached * (pricing.cachedInput ?? pricing.input) +
